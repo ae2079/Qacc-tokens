@@ -1,10 +1,11 @@
 export class TokenService {
-  private readonly RPC_URL: string;
-  private readonly API_KEY: string;
+  // These will be used when implementing actual blockchain integration
+  // private readonly RPC_URL: string;
+  // private readonly API_KEY: string;
 
   constructor() {
-    this.RPC_URL = process.env.RPC_URL || 'https://api.mainnet-beta.solana.com';
-    this.API_KEY = process.env.API_KEY || '';
+    // this.RPC_URL = process.env.RPC_URL || 'https://api.mainnet-beta.solana.com';
+    // this.API_KEY = process.env.API_KEY || '';
   }
 
   /**

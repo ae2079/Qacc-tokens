@@ -17,8 +17,8 @@ A TypeScript API server for fetching token circulating supply and related inform
 - `GET /health` - Server health status
 
 ### Token Information
-- `GET /api/tokens/circulating-supply/:address` - Get circulating supply for a token
-- `GET /api/tokens/supply/:address` - Get total supply for a token
+- `GET /api/tokens/circulating-supply/:tokenTicker` - Get circulating supply for a token
+- `GET /api/tokens/supply/:tokenTicker` - Get total supply for a token
 
 ## Getting Started
 
