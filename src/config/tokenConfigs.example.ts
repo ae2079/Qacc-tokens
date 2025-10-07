@@ -23,8 +23,21 @@ export const exampleTokenConfigs: TokenConfig[] = [
       treasuryAddresses: [
         // Add treasury addresses
       ],
-      teamAddresses: [
-        // Add team addresses
+      teamAmount: '1000000000000000000000000', // Manual team amount (1M tokens) - to be excluded
+      arbBotAmount: '500000000000000000000000', // Manual arb bot amount (500K tokens) - to be added
+      unlockStreams: [
+        {
+          totalAmount: '2000000000000000000000000', // 2M tokens total
+          startDate: '2024-01-01T00:00:00Z', // Start date
+          endDate: '2025-01-01T00:00:00Z', // End date (1 year linear unlock)
+          description: 'Team vesting schedule'
+        },
+        {
+          totalAmount: '1000000000000000000000000', // 1M tokens total
+          startDate: '2024-06-01T00:00:00Z', // Start date
+          endDate: '2026-06-01T00:00:00Z', // End date (2 year linear unlock)
+          description: 'Advisor vesting schedule'
+        }
       ],
       customExclusions: [
         // Add custom exclusions with reasons
@@ -53,8 +66,15 @@ export const exampleTokenConfigs: TokenConfig[] = [
       treasuryAddresses: [
         // Add treasury addresses
       ],
-      teamAddresses: [
-        // Add team addresses
+      teamAmount: '2000000000000000000000000', // Manual team amount (2M tokens) - to be excluded
+      arbBotAmount: '1000000000000000000000000', // Manual arb bot amount (1M tokens) - to be added
+      unlockStreams: [
+        {
+          totalAmount: '5000000000000000000000000', // 5M tokens total
+          startDate: '2024-03-01T00:00:00Z', // Start date
+          endDate: '2027-03-01T00:00:00Z', // End date (3 year linear unlock)
+          description: 'Long-term vesting schedule'
+        }
       ],
       customExclusions: [
         // Add custom exclusions
@@ -73,7 +93,9 @@ export const exampleTokenConfigs: TokenConfig[] = [
  *    - lockedAddresses: Addresses that hold locked tokens (vesting, staking, etc.)
  *    - burnedAddresses: Addresses that hold burned tokens
  *    - treasuryAddresses: Treasury/company addresses
- *    - teamAddresses: Team member addresses
+ *    - teamAmount: Manual team token amount (to be excluded from circulating supply)
+ *    - arbBotAmount: Manual arb bot token amount (to be added to circulating supply)
+ *    - unlockStreams: Array of unlock streams for calculating locked tokens
  *    - customExclusions: Custom exclusions with optional percentage
  * 4. Add the configuration to the ContractConfigService
  */
@@ -99,9 +121,15 @@ export const exampleTokenConfigs: TokenConfig[] = [
  *     treasuryAddresses: [
  *       '0x3333333333333333333333333333333333333333', // Treasury wallet
  *     ],
- *     teamAddresses: [
- *       '0x4444444444444444444444444444444444444444', // Team wallet 1
- *       '0x5555555555555555555555555555555555555555', // Team wallet 2
+ *     teamAmount: '1500000000000000000000000', // Manual team amount (1.5M tokens) - to be excluded
+ *     arbBotAmount: '750000000000000000000000', // Manual arb bot amount (750K tokens) - to be added
+ *     unlockStreams: [
+ *       {
+ *         totalAmount: '3000000000000000000000000', // 3M tokens total
+ *         startDate: '2024-01-01T00:00:00Z',
+ *         endDate: '2025-01-01T00:00:00Z',
+ *         description: 'Team vesting schedule'
+ *       }
  *     ],
  *     customExclusions: [
  *       {

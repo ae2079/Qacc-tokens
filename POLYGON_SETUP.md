@@ -4,9 +4,11 @@ This API provides comprehensive circulating supply calculation for tokens on the
 
 ## Features
 
-- **Real-time Circulating Supply Calculation**: Calculate circulating supply by excluding locked, burned, treasury, and team tokens
+- **Real-time Circulating Supply Calculation**: Calculate circulating supply using formula: totalSupply - teamAmount + arbBotAmount - lockedAmounts
 - **Polygon Network Integration**: Built with ethers.js for Polygon blockchain interaction
 - **Bonding Curve Integration**: Uses bonding curve contracts for accurate total supply via `getVirtualCollateralSupply`
+- **Manual Amount Configuration**: Specify team and arb bot amounts directly in config files
+- **Unlock Stream Simulation**: Calculate locked tokens from unlock streams with start/end dates
 - **Flexible Configuration**: Support for custom exclusions and percentage-based exclusions
 - **Multiple Token Support**: Manage multiple token configurations
 - **Comprehensive API**: RESTful endpoints for token supply operations
@@ -140,12 +142,63 @@ This API uses bonding curve smart contracts to get the most accurate total suppl
 - **Real-time Updates**: The virtual supply updates as tokens are bought/sold through the bonding curve
 - **Economic Reality**: Reflects the true circulating supply based on market activity
 
+### Circulating Supply Calculation
+
+The API calculates circulating supply using the following formula:
+
+```
+Circulating Supply = Total Supply - Team Amount + Arb Bot Amount - Locked Amounts
+```
+
+Where:
+- **Total Supply**: From bonding curve contract (`getVirtualCollateralSupply`)
+- **Team Amount**: Manually specified amount to exclude
+- **Arb Bot Amount**: Manually specified amount to add
+- **Locked Amounts**: Calculated from addresses and report files
+
+### Unlock Stream Configuration
+
+The API calculates locked tokens using unlock streams with start and end dates. Each stream represents a linear unlock schedule:
+
+**Unlock Stream Format:**
+```typescript
+{
+  totalAmount: "2000000000000000000000000", // Total tokens to unlock
+  startDate: "2024-01-01T00:00:00Z",       // Start date (ISO format)
+  endDate: "2025-01-01T00:00:00Z",         // End date (ISO format)
+  description: "Team vesting schedule"      // Optional description
+}
+```
+
+**Calculation Logic:**
+- **Before start date**: All tokens are locked
+- **After end date**: All tokens are unlocked
+- **Between dates**: Linear unlock based on time elapsed
+
+**Example with multiple streams:**
+```typescript
+unlockStreams: [
+  {
+    totalAmount: "2000000000000000000000000", // 2M tokens
+    startDate: "2024-01-01T00:00:00Z",
+    endDate: "2025-01-01T00:00:00Z",
+    description: "Team vesting (1 year)"
+  },
+  {
+    totalAmount: "1000000000000000000000000", // 1M tokens
+    startDate: "2024-06-01T00:00:00Z",
+    endDate: "2026-06-01T00:00:00Z",
+    description: "Advisor vesting (2 years)"
+  }
+]
+```
+
 ### Required Configuration
 
 Each token configuration must include:
 - `contractAddress`: The ERC-20 token contract address
 - `bondingCurveAddress`: The bonding curve contract address
-- `circulatingSupplyConfig`: Exclusion rules for calculating circulating supply
+- `circulatingSupplyConfig`: Configuration for calculating circulating supply
 
 ## Adding Your Token Configuration
 
@@ -174,9 +227,15 @@ const myTokenConfig = {
     treasuryAddresses: [
       '0x3333333333333333333333333333333333333333', // Treasury wallet
     ],
-    teamAddresses: [
-      '0x4444444444444444444444444444444444444444', // Team wallet 1
-      '0x5555555555555555555555555555555555555555', // Team wallet 2
+    teamAmount: '1500000000000000000000000', // Manual team amount (1.5M tokens) - to be excluded
+    arbBotAmount: '750000000000000000000000', // Manual arb bot amount (750K tokens) - to be added
+    unlockStreams: [
+      {
+        totalAmount: '3000000000000000000000000', // 3M tokens total
+        startDate: '2024-01-01T00:00:00Z',
+        endDate: '2025-01-01T00:00:00Z',
+        description: 'Team vesting schedule'
+      }
     ],
     customExclusions: [
       {

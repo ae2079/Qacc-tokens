@@ -1,12 +1,21 @@
 import { PolygonService, TokenContractInfo } from './PolygonService';
 import { ContractConfigService } from './ContractConfigService';
 
+export interface UnlockStream {
+  totalAmount: string; // Total amount to be unlocked
+  startDate: string; // Start date in ISO format (e.g., "2024-01-01T00:00:00Z")
+  endDate: string; // End date in ISO format (e.g., "2025-01-01T00:00:00Z")
+  description?: string; // Optional description of the stream
+}
+
 export interface CirculatingSupplyConfig {
   tokenAddress: string;
   lockedAddresses?: string[];
   burnedAddresses?: string[];
   treasuryAddresses?: string[];
-  teamAddresses?: string[];
+  teamAmount?: string; // Manual team token amount (to be excluded)
+  arbBotAmount?: string; // Manual arb bot token amount (to be added)
+  unlockStreams?: UnlockStream[]; // Unlock streams for calculating locked tokens
   customExclusions?: Array<{
     address: string;
     reason: string;
@@ -21,7 +30,17 @@ export interface CirculatingSupplyResult {
   lockedAmount: string;
   burnedAmount: string;
   treasuryAmount: string;
-  teamAmount: string;
+  teamAmount: string; // Manual team amount from config
+  arbBotAmount: string; // Manual arb bot amount from config
+  streamBasedLockedAmount: string; // Locked amount calculated from unlock streams
+  unlockStreams: Array<{
+    totalAmount: string;
+    lockedAmount: string;
+    unlockedAmount: string;
+    startDate: string;
+    endDate: string;
+    description?: string;
+  }>;
   customExclusions: Array<{
     address: string;
     amount: string;
@@ -29,6 +48,7 @@ export interface CirculatingSupplyResult {
   }>;
   calculationDetails: {
     totalExcluded: string;
+    totalAdded: string;
     circulatingPercentage: number;
     excludedPercentage: number;
   };
@@ -63,9 +83,25 @@ export class CirculatingSupplyService {
       
       // Get total supply from bonding curve contract
       const totalSupply = await this.polygonService.getVirtualCollateralSupply(tokenConfig.bondingCurveAddress);
+      
+      // Calculate amounts to be excluded from circulating supply
       let totalExcluded = BigInt(0);
+      let totalAdded = BigInt(0);
 
-      // Calculate locked amounts
+      // Get manual team amount (to be excluded)
+      const teamAmount = this.getTeamAmount(tokenConfig.circulatingSupplyConfig.teamAmount);
+      totalExcluded += BigInt(teamAmount);
+
+      // Get manual arb bot amount (to be added to circulating supply)
+      const arbBotAmount = this.getArbBotAmount(tokenConfig.circulatingSupplyConfig.arbBotAmount);
+      totalAdded += BigInt(arbBotAmount);
+
+      // Calculate locked amounts from unlock streams
+      const streamResult = this.calculateStreamBasedLockedAmount(tokenConfig.circulatingSupplyConfig.unlockStreams || []);
+      const streamBasedLockedAmount = streamResult.totalLocked;
+      totalExcluded += BigInt(streamBasedLockedAmount);
+
+      // Calculate other locked amounts (from addresses)
       const lockedAmount = await this.calculateLockedAmount(tokenConfig.contractAddress, tokenConfig.circulatingSupplyConfig.lockedAddresses || []);
       totalExcluded += BigInt(lockedAmount);
 
@@ -77,18 +113,14 @@ export class CirculatingSupplyService {
       const treasuryAmount = await this.calculateTreasuryAmount(tokenConfig.contractAddress, tokenConfig.circulatingSupplyConfig.treasuryAddresses || []);
       totalExcluded += BigInt(treasuryAmount);
 
-      // Calculate team amounts
-      const teamAmount = await this.calculateTeamAmount(tokenConfig.contractAddress, tokenConfig.circulatingSupplyConfig.teamAddresses || []);
-      totalExcluded += BigInt(teamAmount);
-
       // Calculate custom exclusions
       const customExclusions = await this.calculateCustomExclusions(tokenConfig.contractAddress, tokenConfig.circulatingSupplyConfig.customExclusions || []);
       customExclusions.forEach(exclusion => {
         totalExcluded += BigInt(exclusion.amount);
       });
 
-      // Calculate circulating supply
-      const circulatingSupply = (BigInt(totalSupply) - totalExcluded).toString();
+      // Calculate circulating supply: totalSupply - teamAmount + arbBotAmount - lockedAmounts
+      const circulatingSupply = (BigInt(totalSupply) - totalExcluded + totalAdded).toString();
 
       // Calculate percentages
       const totalSupplyBigInt = BigInt(totalSupply);
@@ -107,9 +139,13 @@ export class CirculatingSupplyService {
         burnedAmount,
         treasuryAmount,
         teamAmount,
+        arbBotAmount,
+        streamBasedLockedAmount,
+        unlockStreams: streamResult.streamDetails,
         customExclusions,
         calculationDetails: {
           totalExcluded: totalExcluded.toString(),
+          totalAdded: totalAdded.toString(),
           circulatingPercentage: Number(circulatingPercentage.toFixed(2)),
           excludedPercentage: Number(excludedPercentage.toFixed(2))
         },
@@ -171,19 +207,111 @@ export class CirculatingSupplyService {
   }
 
   /**
-   * Calculate team token amounts
+   * Get manual team amount from config
    */
-  private async calculateTeamAmount(tokenAddress: string, teamAddresses: string[]): Promise<string> {
-    if (teamAddresses.length === 0) return '0';
+  private getTeamAmount(teamAmount?: string): string {
+    return teamAmount || '0';
+  }
 
-    try {
-      const balances = await this.polygonService.getMultipleTokenBalances(tokenAddress, teamAddresses);
-      const totalTeam = balances.reduce((sum, balance) => sum + BigInt(balance.balance), BigInt(0));
-      return totalTeam.toString();
-    } catch (error) {
-      console.error('Error calculating team amount:', error);
-      return '0';
+  /**
+   * Get manual arb bot amount from config
+   */
+  private getArbBotAmount(arbBotAmount?: string): string {
+    return arbBotAmount || '0';
+  }
+
+  /**
+   * Calculate locked tokens based on unlock streams
+   */
+  private calculateStreamBasedLockedAmount(unlockStreams: UnlockStream[]): {
+    totalLocked: string;
+    streamDetails: Array<{
+      totalAmount: string;
+      lockedAmount: string;
+      unlockedAmount: string;
+      startDate: string;
+      endDate: string;
+      description?: string;
+    }>;
+  } {
+    if (unlockStreams.length === 0) {
+      return {
+        totalLocked: '0',
+        streamDetails: []
+      };
     }
+
+    const currentTime = new Date();
+    let totalLocked = BigInt(0);
+    const streamDetails: Array<{
+      totalAmount: string;
+      lockedAmount: string;
+      unlockedAmount: string;
+      startDate: string;
+      endDate: string;
+      description?: string;
+    }> = [];
+
+    for (const stream of unlockStreams) {
+      const streamResult = this.calculateStreamLockedAmount(stream, currentTime);
+      totalLocked += BigInt(streamResult.lockedAmount);
+      
+      streamDetails.push({
+        totalAmount: stream.totalAmount,
+        lockedAmount: streamResult.lockedAmount,
+        unlockedAmount: streamResult.unlockedAmount,
+        startDate: stream.startDate,
+        endDate: stream.endDate,
+        description: stream.description
+      });
+    }
+
+    return {
+      totalLocked: totalLocked.toString(),
+      streamDetails
+    };
+  }
+
+  /**
+   * Calculate locked amount for a single unlock stream at current time
+   */
+  private calculateStreamLockedAmount(stream: UnlockStream, currentTime: Date): {
+    lockedAmount: string;
+    unlockedAmount: string;
+  } {
+    const startDate = new Date(stream.startDate);
+    const endDate = new Date(stream.endDate);
+    const totalAmount = BigInt(stream.totalAmount);
+
+    // If current time is before start date, all tokens are locked
+    if (currentTime < startDate) {
+      return {
+        lockedAmount: stream.totalAmount,
+        unlockedAmount: '0'
+      };
+    }
+
+    // If current time is after end date, all tokens are unlocked
+    if (currentTime >= endDate) {
+      return {
+        lockedAmount: '0',
+        unlockedAmount: stream.totalAmount
+      };
+    }
+
+    // Calculate linear unlock progress
+    const totalDuration = endDate.getTime() - startDate.getTime();
+    const elapsedTime = currentTime.getTime() - startDate.getTime();
+    const progress = elapsedTime / totalDuration;
+
+    // Calculate unlocked amount (linear unlock)
+    const unlockedAmount = (totalAmount * BigInt(Math.floor(progress * 10000))) / BigInt(10000);
+    const lockedAmount = totalAmount - unlockedAmount;
+
+    return {
+      lockedAmount: lockedAmount.toString(),
+      unlockedAmount: unlockedAmount.toString()
+    };
   }
 
   /**
