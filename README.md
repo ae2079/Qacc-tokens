@@ -1,24 +1,29 @@
 # QACC Tokens API
 
-A TypeScript API server for fetching token circulating supply and related information.
+A comprehensive TypeScript API server for calculating token circulating supply using Polygon smart contract data.
 
 ## Features
 
 - 🚀 Express.js server with TypeScript
 - 🔒 Security middleware (Helmet, CORS)
-- 📊 Token circulating supply endpoints
+- 📊 Real-time circulating supply calculation
+- 🌐 Polygon network integration with ethers.js
 - 🛡️ Input validation and error handling
-- 🔧 Environment configuration
-- 📝 Comprehensive logging
+- 🔧 Flexible token configuration management
+- 📝 Comprehensive logging and monitoring
 
 ## API Endpoints
 
 ### Health Check
 - `GET /health` - Server health status
 
-### Token Information
+### Token Supply Information
 - `GET /api/tokens/circulating-supply/:tokenTicker` - Get circulating supply for a token
 - `GET /api/tokens/supply/:tokenTicker` - Get total supply for a token
+- `GET /api/tokens/detailed-supply/:tokenTicker` - Get detailed circulating supply breakdown
+
+### Configuration Management
+- `GET /api/tokens/configs` - Get all token configurations
 
 ## Getting Started
 
@@ -66,8 +71,27 @@ The server will start on `http://localhost:3000`
 |----------|-------------|---------|
 | `PORT` | Server port | 3000 |
 | `NODE_ENV` | Environment | development |
-| `RPC_URL` | Blockchain RPC URL | https://api.mainnet-beta.solana.com |
-| `API_KEY` | API key for blockchain access | (empty) |
+| `POLYGON_RPC_URL` | Polygon RPC URL | https://polygon-rpc.com |
+| `POLYGON_API_KEY` | API key for Polygon access | (empty) |
+
+## Polygon Network Setup
+
+This API is specifically designed for Polygon network tokens. For detailed setup instructions, see [POLYGON_SETUP.md](./POLYGON_SETUP.md).
+
+### Quick Start with Polygon
+
+1. **Configure RPC**: Update your `.env` file with a Polygon RPC URL:
+   ```env
+   POLYGON_RPC_URL=https://polygon-rpc.com
+   # Or use premium providers:
+   # POLYGON_RPC_URL=https://polygon-mainnet.infura.io/v3/YOUR_PROJECT_ID
+   # POLYGON_RPC_URL=https://polygon-mainnet.g.alchemy.com/v2/YOUR_API_KEY
+   ```
+
+2. **Test the API**: Run the test script:
+   ```bash
+   node test-api.js
+   ```
 
 ## Project Structure
 
