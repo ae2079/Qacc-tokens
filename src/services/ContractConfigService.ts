@@ -1,12 +1,42 @@
-import { CirculatingSupplyConfig } from './CirculatingSupplyService';
+
+export interface UnlockStream {
+  totalAmount: number;
+  startDate: string;
+  endDate: string;
+  startTimestamp: number;
+  endTimestamp: number;
+  dailyUnlockRate: number;
+  cliffEndDate: string;
+  cliffEndTimestamp: number;
+}
 
 export interface TokenConfig {
   ticker: string;
-  name: string;
-  contractAddress: string;
+  tokenAddress: string;
   bondingCurveAddress: string;
-  network: 'polygon' | 'ethereum' | 'bsc';
-  circulatingSupplyConfig: CirculatingSupplyConfig;
+  teamAmount: number;
+  arbBotAmount: number;
+  unlockStreams: UnlockStream[];
+  metadata?: {
+    projectName: string;
+    tokenName?: string;
+    tokenSymbol?: string;
+    tokenDecimals?: string;
+    seasons: string[];
+    batches: string[];
+    orchestrator: string;
+    collateralToken: string;
+    mintWrapper: string;
+    safe: string;
+    nft: string;
+    vestingStart: string;
+    vestingCliff: number;
+    vestingEnd: string;
+    totalIssuanceAllocation: number;
+    participantCount: number;
+    generatedAt: string;
+    combinedFrom: string[];
+  };
 }
 
 export class ContractConfigService {
@@ -45,17 +75,6 @@ export class ContractConfigService {
     return this.tokenConfigs.delete(ticker.toLowerCase());
   }
 
-  /**
-   * Update circulating supply configuration for a token
-   */
-  updateCirculatingSupplyConfig(ticker: string, config: CirculatingSupplyConfig): boolean {
-    const tokenConfig = this.tokenConfigs.get(ticker.toLowerCase());
-    if (tokenConfig) {
-      tokenConfig.circulatingSupplyConfig = config;
-      return true;
-    }
-    return false;
-  }
 
 
   /**
@@ -68,16 +87,12 @@ export class ContractConfigService {
       errors.push('Token ticker is required');
     }
 
-    if (!config.name || config.name.trim() === '') {
-      errors.push('Token name is required');
+    if (!config.tokenAddress || config.tokenAddress.trim() === '') {
+      errors.push('Token address is required');
     }
 
-    if (!config.contractAddress || config.contractAddress.trim() === '') {
-      errors.push('Contract address is required');
-    }
-
-    if (!this.isValidEthereumAddress(config.contractAddress)) {
-      errors.push('Invalid contract address format');
+    if (!this.isValidEthereumAddress(config.tokenAddress)) {
+      errors.push('Invalid token address format');
     }
 
     if (!config.bondingCurveAddress || config.bondingCurveAddress.trim() === '') {
@@ -88,12 +103,13 @@ export class ContractConfigService {
       errors.push('Invalid bonding curve address format');
     }
 
-    if (!config.circulatingSupplyConfig) {
-      errors.push('Circulating supply configuration is required');
+    // Validate amounts
+    if (config.teamAmount && (isNaN(config.teamAmount) || config.teamAmount < 0)) {
+      errors.push('Team amount must be a valid positive number');
     }
-
-    if (config.circulatingSupplyConfig && !this.isValidEthereumAddress(config.circulatingSupplyConfig.tokenAddress)) {
-      errors.push('Invalid token address in circulating supply configuration');
+    
+    if (config.arbBotAmount && (isNaN(config.arbBotAmount) || config.arbBotAmount < 0)) {
+      errors.push('Arb bot amount must be a valid positive number');
     }
 
     return {
@@ -110,37 +126,23 @@ export class ContractConfigService {
   }
 
   /**
-   * Load default configurations (you can add your token configs here)
+   * Load default configurations from generated config file
    */
   private loadDefaultConfigs(): void {
-    // Example configuration - replace with your actual token configurations
-    // const exampleConfig: TokenConfig = {
-    //   ticker: 'EXAMPLE',
-    //   name: 'Example Token',
-    //   contractAddress: '0x0000000000000000000000000000000000000000', // Replace with actual address
-    //   network: 'polygon',
-    //   circulatingSupplyConfig: {
-    //     tokenAddress: '0x0000000000000000000000000000000000000000', // Replace with actual address
-    //     lockedAddresses: [
-    //       // Add addresses that hold locked tokens
-    //     ],
-    //     burnedAddresses: [
-    //       // Add addresses that hold burned tokens (like 0x000000000000000000000000000000000000dEaD)
-    //     ],
-    //     treasuryAddresses: [
-    //       // Add treasury addresses
-    //     ],
-    //     teamAddresses: [
-    //       // Add team addresses
-    //     ],
-    //     customExclusions: [
-    //       // Add custom exclusions with reasons
-    //     ]
-    //   }
-    // };
-
-    // Uncomment and modify this line when you have actual token configurations
-    // this.addTokenConfig(exampleConfig);
+    try {
+      // Import the generated configurations
+      const { generatedTokenConfigs } = require('../config/tokenConfigs.generated');
+      
+      // Load each configuration
+      generatedTokenConfigs.forEach((config: TokenConfig) => {
+        this.addTokenConfig(config);
+      });
+      
+      console.log(`Loaded ${generatedTokenConfigs.length} token configurations`);
+    } catch (error) {
+      console.error('Error loading generated configurations:', error);
+      console.log('No generated configurations found, starting with empty config');
+    }
   }
 
   /**
@@ -187,18 +189,20 @@ export class ContractConfigService {
     totalTokens: number;
     tokens: Array<{
       ticker: string;
-      name: string;
-      contractAddress: string;
+      tokenAddress: string;
       bondingCurveAddress: string;
-      network: string;
+      teamAmount: number;
+      arbBotAmount: number;
+      unlockStreamsCount: number;
     }>;
   } {
     const tokens = Array.from(this.tokenConfigs.values()).map(config => ({
       ticker: config.ticker,
-      name: config.name,
-      contractAddress: config.contractAddress,
+      tokenAddress: config.tokenAddress,
       bondingCurveAddress: config.bondingCurveAddress,
-      network: config.network
+      teamAmount: config.teamAmount,
+      arbBotAmount: config.arbBotAmount,
+      unlockStreamsCount: config.unlockStreams.length
     }));
 
     return {

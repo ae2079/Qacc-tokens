@@ -1,0 +1,30 @@
+{
+  "generatedAt": "2025-10-08T01:10:38.170Z",
+  "totalConfigurations": 13,
+  "bySeason": {
+    "undefined": 13
+  },
+  "byProject": {
+    "AKARUN": 1,
+    "ANCIENT_BEAST": 1,
+    "CITIZEN_WALLET": 1,
+    "MELODEX_BY_DJOOKYX": 1,
+    "PRISMO_TECHNOLOGY": 1,
+    "THE_GRAND_TIMELINE": 1,
+    "X23AI": 1,
+    "XADE_FINANCE": 1,
+    "GRIDLOCK_SOCIAL_RECOVERY_WALLET": 1,
+    "HOW_TO_DAO": 1,
+    "MELODEX": 1,
+    "TO_DA_MOON_": 1,
+    "WEB3_PACKS": 1
+  },
+  "vestingSummary": {
+    "totalStreams": 29,
+    "averageVestingDuration": 230.24137931034483,
+    "earliestStart": 1745964000,
+    "latestEnd": 1793268000,
+    "earliestStartDate": "2025-04-29",
+    "latestEndDate": "2026-10-29"
+  }
+}

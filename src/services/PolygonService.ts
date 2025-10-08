@@ -73,6 +73,25 @@ export class PolygonService {
     }
   }
 
+  /**
+   * Get virtual issuance supply from bonding curve contract (amount in wei)
+   */
+  async getVirtualIssuanceSupply(bondingCurveAddress: string): Promise<string> {
+    try {
+      const bondingCurveAbi = [
+        'function getVirtualIssuanceSupply() view returns (uint256)'
+      ];
+
+      const contract = new ethers.Contract(bondingCurveAddress, bondingCurveAbi, this.provider);
+      const virtualSupply = await contract.getVirtualIssuanceSupply();
+      
+      return virtualSupply.toString();
+    } catch (error) {
+      console.error(`Error getting virtual issuance supply from ${bondingCurveAddress}:`, error);
+      throw new Error(`Failed to get virtual issuance supply: ${error instanceof Error ? error.message : 'Unknown error'}`);
+    }
+  }
+
 
   /**
    * Get multiple token balances for multiple addresses (used for circulating supply calculation)

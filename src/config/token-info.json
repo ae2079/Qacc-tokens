@@ -1,0 +1,74 @@
+[
+  {
+    "address": "0xA3dd6163B5742B0D8Cb7d79CB5DFE3F81F8F8fC4",
+    "symbol": "AKA",
+    "name": "AKA",
+    "decimals": "18"
+  },
+  {
+    "address": "0x4191F84f66e0B7CC10370Ff47a0E2168E35b9Bdf",
+    "symbol": "BEAST",
+    "name": "BEAST",
+    "decimals": "18"
+  },
+  {
+    "address": "0x0D9B0790E97e3426C161580dF4Ee853E4A7C4607",
+    "symbol": "CTZN",
+    "name": "Citizen Wallet",
+    "decimals": "18"
+  },
+  {
+    "address": "0x5FDAF637Aed59B2e6d384d9e84D8ac5cF03c6697",
+    "symbol": "MELS",
+    "name": "Melodex",
+    "decimals": "18"
+  },
+  {
+    "address": "0x0b7a46E1af45E1EaadEeD34B55b6FC00A85c7c68",
+    "symbol": "PRSM",
+    "name": "Prismo Technology",
+    "decimals": "18"
+  },
+  {
+    "address": "0xfAFB870F1918827fe57Ca4b891124606EaA7e6bd",
+    "symbol": "GRNDT",
+    "name": "The Grand Timeline",
+    "decimals": "18"
+  },
+  {
+    "address": "0xc530B75465Ce3c6286e718110A7B2e2B64Bdc860",
+    "symbol": "X23",
+    "name": "x23.ai",
+    "decimals": "18"
+  },
+  {
+    "address": "0xA1a78aC9884aDc9d04d59b2b743f1eC709618e55",
+    "symbol": "ACHAD",
+    "name": "Alpha Chad",
+    "decimals": "18"
+  },
+  {
+    "address": "0x69CE536f95a84E1eF51Ed0132C514c7CE012E49b",
+    "symbol": "LOCK",
+    "name": "Gridlock",
+    "decimals": "18"
+  },
+  {
+    "address": "0x6Fc91FBE42f72941486c98D11724B14Fb8d18b36",
+    "symbol": "H2DAO",
+    "name": "How To DAO",
+    "decimals": "18"
+  },
+  {
+    "address": "0x878b6bF76F7BA67D0c4Da616eAc1933f9b133C1c",
+    "symbol": "TDM",
+    "name": "TO DA MOON",
+    "decimals": "18"
+  },
+  {
+    "address": "0x4Fb9B94BD8bBbD684a7D5A5544Bc7A07188E5617",
+    "symbol": "PACK",
+    "name": "Web3 Pack",
+    "decimals": "18"
+  }
+]

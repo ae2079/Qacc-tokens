@@ -8,7 +8,9 @@
         "start": "node dist/index.js",
         "dev": "ts-node src/index.ts",
         "dev:watch": "nodemon --exec ts-node src/index.ts",
-        "clean": "rm -rf dist"
+        "clean": "rm -rf dist",
+        "generate-configs": "node scripts/generate-configs.js",
+        "set-amounts": "node scripts/set-amounts.js"
     },
     "keywords": [
         "api",

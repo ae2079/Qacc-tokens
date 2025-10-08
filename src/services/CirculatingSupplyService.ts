@@ -1,10 +1,15 @@
-import { PolygonService, TokenContractInfo } from './PolygonService';
+import { PolygonService } from './PolygonService';
 import { ContractConfigService } from './ContractConfigService';
 
 export interface UnlockStream {
-  totalAmount: string; // Total amount to be unlocked
+  totalAmount: number; // Total amount to be unlocked
   startDate: string; // Start date in ISO format (e.g., "2024-01-01T00:00:00Z")
   endDate: string; // End date in ISO format (e.g., "2025-01-01T00:00:00Z")
+  startTimestamp: number;
+  endTimestamp: number;
+  dailyUnlockRate: number;
+  cliffEndDate: string;
+  cliffEndTimestamp: number;
   description?: string; // Optional description of the stream
 }
 
@@ -24,12 +29,8 @@ export interface CirculatingSupplyConfig {
 }
 
 export interface CirculatingSupplyResult {
-  tokenInfo: TokenContractInfo;
   totalSupply: string;
   circulatingSupply: string;
-  lockedAmount: string;
-  burnedAmount: string;
-  treasuryAmount: string;
   teamAmount: string; // Manual team amount from config
   arbBotAmount: string; // Manual arb bot amount from config
   streamBasedLockedAmount: string; // Locked amount calculated from unlock streams
@@ -40,11 +41,6 @@ export interface CirculatingSupplyResult {
     startDate: string;
     endDate: string;
     description?: string;
-  }>;
-  customExclusions: Array<{
-    address: string;
-    amount: string;
-    reason: string;
   }>;
   calculationDetails: {
     totalExcluded: string;
@@ -78,46 +74,25 @@ export class CirculatingSupplyService {
         throw new Error(`No configuration found for token: ${tokenTicker}`);
       }
 
-      // Get token information
-      const tokenInfo = await this.polygonService.getTokenInfo(tokenConfig.contractAddress);
-      
-      // Get total supply from bonding curve contract
-      const totalSupply = await this.polygonService.getVirtualCollateralSupply(tokenConfig.bondingCurveAddress);
+      // Get total supply from bonding curve contract (getVirtualIssuanceSupply returns amount in wei)
+      const totalSupply = await this.polygonService.getVirtualIssuanceSupply(tokenConfig.bondingCurveAddress);
       
       // Calculate amounts to be excluded from circulating supply
       let totalExcluded = BigInt(0);
       let totalAdded = BigInt(0);
 
-      // Get manual team amount (to be excluded)
-      const teamAmount = this.getTeamAmount(tokenConfig.circulatingSupplyConfig.teamAmount);
-      totalExcluded += BigInt(teamAmount);
+      // Get manual team amount (to be excluded) - convert to wei
+      const teamAmount = tokenConfig.teamAmount;
+      totalExcluded += BigInt(teamAmount * 1e18);
 
-      // Get manual arb bot amount (to be added to circulating supply)
-      const arbBotAmount = this.getArbBotAmount(tokenConfig.circulatingSupplyConfig.arbBotAmount);
-      totalAdded += BigInt(arbBotAmount);
+      // Get manual arb bot amount (to be added to circulating supply) - convert to wei
+      const arbBotAmount = tokenConfig.arbBotAmount;
+      totalAdded += BigInt(arbBotAmount * 1e18);
 
       // Calculate locked amounts from unlock streams
-      const streamResult = this.calculateStreamBasedLockedAmount(tokenConfig.circulatingSupplyConfig.unlockStreams || []);
+      const streamResult = this.calculateStreamBasedLockedAmount(tokenConfig.unlockStreams || []);
       const streamBasedLockedAmount = streamResult.totalLocked;
       totalExcluded += BigInt(streamBasedLockedAmount);
-
-      // Calculate other locked amounts (from addresses)
-      const lockedAmount = await this.calculateLockedAmount(tokenConfig.contractAddress, tokenConfig.circulatingSupplyConfig.lockedAddresses || []);
-      totalExcluded += BigInt(lockedAmount);
-
-      // Calculate burned amounts
-      const burnedAmount = await this.calculateBurnedAmount(tokenConfig.contractAddress, tokenConfig.circulatingSupplyConfig.burnedAddresses || []);
-      totalExcluded += BigInt(burnedAmount);
-
-      // Calculate treasury amounts
-      const treasuryAmount = await this.calculateTreasuryAmount(tokenConfig.contractAddress, tokenConfig.circulatingSupplyConfig.treasuryAddresses || []);
-      totalExcluded += BigInt(treasuryAmount);
-
-      // Calculate custom exclusions
-      const customExclusions = await this.calculateCustomExclusions(tokenConfig.contractAddress, tokenConfig.circulatingSupplyConfig.customExclusions || []);
-      customExclusions.forEach(exclusion => {
-        totalExcluded += BigInt(exclusion.amount);
-      });
 
       // Calculate circulating supply: totalSupply - teamAmount + arbBotAmount - lockedAmounts
       const circulatingSupply = (BigInt(totalSupply) - totalExcluded + totalAdded).toString();
@@ -132,17 +107,12 @@ export class CirculatingSupplyService {
         : 0;
 
       return {
-        tokenInfo,
         totalSupply,
         circulatingSupply,
-        lockedAmount,
-        burnedAmount,
-        treasuryAmount,
-        teamAmount,
-        arbBotAmount,
+        teamAmount: teamAmount.toString(),
+        arbBotAmount: arbBotAmount.toString(),
         streamBasedLockedAmount,
         unlockStreams: streamResult.streamDetails,
-        customExclusions,
         calculationDetails: {
           totalExcluded: totalExcluded.toString(),
           totalAdded: totalAdded.toString(),
@@ -158,67 +128,6 @@ export class CirculatingSupplyService {
     }
   }
 
-  /**
-   * Calculate locked token amounts
-   */
-  private async calculateLockedAmount(tokenAddress: string, lockedAddresses: string[]): Promise<string> {
-    if (lockedAddresses.length === 0) return '0';
-
-    try {
-      const balances = await this.polygonService.getMultipleTokenBalances(tokenAddress, lockedAddresses);
-      const totalLocked = balances.reduce((sum, balance) => sum + BigInt(balance.balance), BigInt(0));
-      return totalLocked.toString();
-    } catch (error) {
-      console.error('Error calculating locked amount:', error);
-      return '0';
-    }
-  }
-
-  /**
-   * Calculate burned token amounts
-   */
-  private async calculateBurnedAmount(tokenAddress: string, burnedAddresses: string[]): Promise<string> {
-    if (burnedAddresses.length === 0) return '0';
-
-    try {
-      const balances = await this.polygonService.getMultipleTokenBalances(tokenAddress, burnedAddresses);
-      const totalBurned = balances.reduce((sum, balance) => sum + BigInt(balance.balance), BigInt(0));
-      return totalBurned.toString();
-    } catch (error) {
-      console.error('Error calculating burned amount:', error);
-      return '0';
-    }
-  }
-
-  /**
-   * Calculate treasury token amounts
-   */
-  private async calculateTreasuryAmount(tokenAddress: string, treasuryAddresses: string[]): Promise<string> {
-    if (treasuryAddresses.length === 0) return '0';
-
-    try {
-      const balances = await this.polygonService.getMultipleTokenBalances(tokenAddress, treasuryAddresses);
-      const totalTreasury = balances.reduce((sum, balance) => sum + BigInt(balance.balance), BigInt(0));
-      return totalTreasury.toString();
-    } catch (error) {
-      console.error('Error calculating treasury amount:', error);
-      return '0';
-    }
-  }
-
-  /**
-   * Get manual team amount from config
-   */
-  private getTeamAmount(teamAmount?: string): string {
-    return teamAmount || '0';
-  }
-
-  /**
-   * Get manual arb bot amount from config
-   */
-  private getArbBotAmount(arbBotAmount?: string): string {
-    return arbBotAmount || '0';
-  }
 
   /**
    * Calculate locked tokens based on unlock streams
@@ -257,7 +166,7 @@ export class CirculatingSupplyService {
       totalLocked += BigInt(streamResult.lockedAmount);
       
       streamDetails.push({
-        totalAmount: stream.totalAmount,
+        totalAmount: stream.totalAmount.toString(),
         lockedAmount: streamResult.lockedAmount,
         unlockedAmount: streamResult.unlockedAmount,
         startDate: stream.startDate,
@@ -281,12 +190,12 @@ export class CirculatingSupplyService {
   } {
     const startDate = new Date(stream.startDate);
     const endDate = new Date(stream.endDate);
-    const totalAmount = BigInt(stream.totalAmount);
+    const totalAmount = BigInt(Math.floor(stream.totalAmount * 1e18));
 
     // If current time is before start date, all tokens are locked
     if (currentTime < startDate) {
       return {
-        lockedAmount: stream.totalAmount,
+        lockedAmount: totalAmount.toString(),
         unlockedAmount: '0'
       };
     }
@@ -295,7 +204,7 @@ export class CirculatingSupplyService {
     if (currentTime >= endDate) {
       return {
         lockedAmount: '0',
-        unlockedAmount: stream.totalAmount
+        unlockedAmount: totalAmount.toString()
       };
     }
 
@@ -314,40 +223,6 @@ export class CirculatingSupplyService {
     };
   }
 
-  /**
-   * Calculate custom exclusions
-   */
-  private async calculateCustomExclusions(
-    tokenAddress: string, 
-    customExclusions: Array<{ address: string; reason: string; percentage?: number }>
-  ): Promise<Array<{ address: string; amount: string; reason: string }>> {
-    if (customExclusions.length === 0) return [];
-
-    try {
-      const addresses = customExclusions.map(exclusion => exclusion.address);
-      const balances = await this.polygonService.getMultipleTokenBalances(tokenAddress, addresses);
-
-      return balances.map((balance, index) => {
-        const exclusion = customExclusions[index];
-        let amount = balance.balance;
-
-        // If percentage is specified, calculate partial exclusion
-        if (exclusion.percentage && exclusion.percentage < 100) {
-          const partialAmount = (BigInt(balance.balance) * BigInt(exclusion.percentage)) / BigInt(100);
-          amount = partialAmount.toString();
-        }
-
-        return {
-          address: balance.address,
-          amount,
-          reason: exclusion.reason
-        };
-      });
-    } catch (error) {
-      console.error('Error calculating custom exclusions:', error);
-      return [];
-    }
-  }
 
   /**
    * Get formatted circulating supply with token decimals
@@ -357,26 +232,32 @@ export class CirculatingSupplyService {
     totalSupply: string;
     formattedCirculatingSupply: string;
     formattedTotalSupply: string;
-    tokenInfo: TokenContractInfo;
   }> {
     const result = await this.calculateCirculatingSupply(tokenTicker);
     
+    // Get token info separately for formatting
+    const tokenConfig = this.contractConfigService.getTokenConfig(tokenTicker);
+    if (!tokenConfig) {
+      throw new Error(`Token configuration not found for ${tokenTicker}`);
+    }
+    
+    const tokenInfo = await this.polygonService.getTokenInfo(tokenConfig.tokenAddress);
+    
     const formattedCirculatingSupply = this.polygonService.formatTokenAmount(
       result.circulatingSupply, 
-      result.tokenInfo.decimals
+      tokenInfo.decimals
     );
     
     const formattedTotalSupply = this.polygonService.formatTokenAmount(
       result.totalSupply, 
-      result.tokenInfo.decimals
+      tokenInfo.decimals
     );
 
     return {
       circulatingSupply: result.circulatingSupply,
       totalSupply: result.totalSupply,
       formattedCirculatingSupply,
-      formattedTotalSupply,
-      tokenInfo: result.tokenInfo
+      formattedTotalSupply
     };
   }
 }

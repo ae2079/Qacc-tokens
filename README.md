@@ -18,12 +18,7 @@ A comprehensive TypeScript API server for calculating token circulating supply u
 - `GET /health` - Server health status
 
 ### Token Supply Information
-- `GET /api/tokens/circulating-supply/:tokenTicker` - Get circulating supply for a token
-- `GET /api/tokens/supply/:tokenTicker` - Get total supply for a token
-- `GET /api/tokens/detailed-supply/:tokenTicker` - Get detailed circulating supply breakdown
-
-### Configuration Management
-- `GET /api/tokens/configs` - Get all token configurations
+- `GET /api/tokens/supply/:tokenTicker` - Get token supply in wei format (Giveth-style)
 
 ## Getting Started
 
@@ -122,6 +117,25 @@ npm run build
 2. Start the production server:
 ```bash
 npm start
+```
+
+## API Examples
+
+### Token Supply API
+
+This API returns token supply data in wei format, similar to the [Giveth circulating supply API](https://circulating.giveth.io/token-supply).
+
+#### Get Token Supply
+```bash
+curl http://localhost:3000/api/tokens/supply/AKA
+```
+
+**Response:**
+```json
+{
+  "totalSupply": "1000000000000000000000000000",
+  "circulating": "377638543168219876216648485"
+}
 ```
 
 ## Contributing
