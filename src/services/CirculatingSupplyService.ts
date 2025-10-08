@@ -2,7 +2,7 @@ import { PolygonService } from './PolygonService';
 import { ContractConfigService } from './ContractConfigService';
 
 export interface UnlockStream {
-  totalAmount: number; // Total amount to be unlocked
+  totalAmount: string; // Total amount to be unlocked (in wei as string)
   startDate: string; // Start date in ISO format (e.g., "2024-01-01T00:00:00Z")
   endDate: string; // End date in ISO format (e.g., "2025-01-01T00:00:00Z")
   startTimestamp: number;
@@ -81,13 +81,13 @@ export class CirculatingSupplyService {
       let totalExcluded = BigInt(0);
       let totalAdded = BigInt(0);
 
-      // Get manual team amount (to be excluded) - convert to wei
+      // Get manual team amount (to be excluded) - already in wei
       const teamAmount = tokenConfig.teamAmount;
-      totalExcluded += BigInt(teamAmount * 1e18);
+      totalExcluded += BigInt(teamAmount);
 
-      // Get manual arb bot amount (to be added to circulating supply) - convert to wei
+      // Get manual arb bot amount (to be added to circulating supply) - already in wei
       const arbBotAmount = tokenConfig.arbBotAmount;
-      totalAdded += BigInt(arbBotAmount * 1e18);
+      totalAdded += BigInt(arbBotAmount);
 
       // Calculate locked amounts from unlock streams
       const streamResult = this.calculateStreamBasedLockedAmount(tokenConfig.unlockStreams || []);
@@ -190,7 +190,8 @@ export class CirculatingSupplyService {
   } {
     const startDate = new Date(stream.startDate);
     const endDate = new Date(stream.endDate);
-    const totalAmount = BigInt(Math.floor(stream.totalAmount * 1e18));
+    // stream.totalAmount is already in wei as string
+    const totalAmount = BigInt(stream.totalAmount);
 
     // If current time is before start date, all tokens are locked
     if (currentTime < startDate) {
@@ -222,6 +223,7 @@ export class CirculatingSupplyService {
       unlockedAmount: unlockedAmount.toString()
     };
   }
+
 
 
   /**

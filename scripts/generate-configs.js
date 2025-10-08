@@ -77,7 +77,7 @@ function getTokenInfo(tokenAddress) {
 /**
  * Calculate unlock stream based on vesting details
  */
-function calculateUnlockStream(vestingDetails, totalAmount) {
+function calculateUnlockStream(vestingDetails, totalAmountWei) {
     const { START, CLIFF, END } = vestingDetails;
 
     // Calculate cliff end time
@@ -86,11 +86,14 @@ function calculateUnlockStream(vestingDetails, totalAmount) {
     // Calculate total vesting duration (after cliff)
     const vestingDuration = END - cliffEnd;
 
+    // Convert wei to decimal for calculations
+    const totalAmount = Number(totalAmountWei) / 1e18;
+
     // Calculate daily unlock rate (tokens per day)
     const dailyUnlockRate = totalAmount / (vestingDuration / 86400); // 86400 seconds in a day
 
     return {
-        totalAmount: totalAmount,
+        totalAmount: totalAmountWei, // Keep as wei string
         startDate: timestampToDate(cliffEnd),
         endDate: timestampToDate(END),
         startTimestamp: cliffEnd,
@@ -110,26 +113,27 @@ function processReportFile(filePath, season, projectName) {
         const data = JSON.parse(content);
 
         // Extract addresses
-        const addresses = data.queries ? .addresses || {};
+        const addresses = (data.queries && data.queries.addresses) || {};
 
         // Extract vesting details
-        const vestingDetails = data.inputs ? .batchConfig ? .VESTING_DETAILS || {};
+        const vestingDetails = (data.inputs && data.inputs.batchConfig && data.inputs.batchConfig.VESTING_DETAILS) || {};
 
         // Extract project config
-        const projectConfig = data.inputs ? .projectConfig || {};
+        const projectConfig = (data.inputs && data.inputs.projectConfig) || {};
 
-        // Calculate total issuance allocation from participants (convert from wei)
-        let totalIssuanceAllocation = 0;
-        const participants = data.batch ? .data ? .participants || {};
-        const WEI_TO_TOKENS = 1e18; // 10^18 wei = 1 token
+        // Calculate total issuance allocation from participants (keep in wei)
+        let totalIssuanceAllocationWei = BigInt(0);
+        const participants = (data.batch && data.batch.data && data.batch.data.participants) || {};
 
         Object.values(participants).forEach(participant => {
             if (participant.issuanceAllocation) {
-                const weiAmount = parseFloat(participant.issuanceAllocation);
-                const tokenAmount = weiAmount / WEI_TO_TOKENS;
-                totalIssuanceAllocation += tokenAmount;
+                const weiAmount = BigInt(participant.issuanceAllocation);
+                totalIssuanceAllocationWei += weiAmount;
             }
         });
+
+        // Convert to decimal for display purposes only
+        const totalIssuanceAllocation = Number(totalIssuanceAllocationWei) / 1e18;
 
         // If no participants found, skip this report (likely empty Season 1 reports)
         if (totalIssuanceAllocation === 0) {
@@ -141,15 +145,15 @@ function processReportFile(filePath, season, projectName) {
         const tokenInfo = getTokenInfo(addresses.issuanceToken);
         const tokenTicker = tokenInfo.symbol;
 
-        // Calculate unlock stream with real issuance allocation
-        const unlockStream = calculateUnlockStream(vestingDetails, totalIssuanceAllocation);
+        // Calculate unlock stream with real issuance allocation (pass wei amount)
+        const unlockStream = calculateUnlockStream(vestingDetails, totalIssuanceAllocationWei.toString());
 
         return {
             ticker: tokenTicker,
             tokenAddress: addresses.issuanceToken || '0x0000000000000000000000000000000000000000',
             bondingCurveAddress: addresses.bondingCurve || '0x0000000000000000000000000000000000000000',
-            teamAmount: 6400000, // Default team amount: 6.4M tokens
-            arbBotAmount: 1013333, // Default arb bot amount: 1,013,333 tokens
+            teamAmount: '6400000000000000000000000', // Default team amount: 6.4M tokens in wei
+            arbBotAmount: '1013333000000000000000000', // Default arb bot amount: 1,013,333 tokens in wei
             unlockStreams: [unlockStream],
             metadata: {
                 projectName: data.projectName,

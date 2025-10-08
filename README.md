@@ -19,6 +19,7 @@ A comprehensive TypeScript API server for calculating token circulating supply u
 
 ### Token Supply Information
 - `GET /api/tokens/supply/:tokenTicker` - Get token supply in wei format (Giveth-style)
+- `GET /api/tokens/detailed/:tokenTicker` - Get detailed token supply in decimal format for debugging
 
 ## Getting Started
 
@@ -135,6 +136,72 @@ curl http://localhost:3000/api/tokens/supply/AKA
 {
   "totalSupply": "1000000000000000000000000000",
   "circulating": "377638543168219876216648485"
+}
+```
+
+#### Get Detailed Token Supply (Debug)
+```bash
+curl http://localhost:3000/api/tokens/detailed/AKA
+```
+
+**Response:**
+```json
+{
+  "tokenTicker": "AKA",
+  "timestamp": "2024-01-01T12:00:00.000Z",
+  "amounts": {
+    "totalSupply": {
+      "wei": "6722276701385420072755012",
+      "decimal": "6722276.701385420072755012"
+    },
+    "circulatingSupply": {
+      "wei": "1327871899751580675096060",
+      "decimal": "1327871.899751580675096060"
+    },
+    "teamAmount": {
+      "wei": "6400000000000000000000000",
+      "decimal": "6400000.000000000000000000"
+    },
+    "arbBotAmount": {
+      "wei": "1013333000000000000000000",
+      "decimal": "1013333.000000000000000000"
+    },
+    "streamBasedLockedAmount": {
+      "wei": "3995000000000000000000000",
+      "decimal": "3995000.000000000000000000"
+    }
+  },
+  "calculation": {
+    "totalExcluded": {
+      "wei": "10395000000000000000000000",
+      "decimal": "10395000.000000000000000000"
+    },
+    "totalAdded": {
+      "wei": "1013333000000000000000000",
+      "decimal": "1013333.000000000000000000"
+    },
+    "circulatingPercentage": 19.75,
+    "excludedPercentage": 80.25
+  },
+  "unlockStreams": [
+    {
+      "totalAmount": {
+        "wei": "44899321099999990000000",
+        "decimal": "44899.321099999990000000"
+      },
+      "lockedAmount": {
+        "wei": "3995000000000000000000000",
+        "decimal": "3995000.000000000000000000"
+      },
+      "unlockedAmount": {
+        "wei": "4949321099999990000000",
+        "decimal": "4949.321099999990000000"
+      },
+      "startDate": "2025-04-29",
+      "endDate": "2025-10-29",
+      "description": "Season 1 Batch 4"
+    }
+  ]
 }
 ```
 

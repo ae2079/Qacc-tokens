@@ -1,6 +1,6 @@
 
 export interface UnlockStream {
-  totalAmount: number;
+  totalAmount: string; // Total amount to be unlocked (in wei as string)
   startDate: string;
   endDate: string;
   startTimestamp: number;
@@ -14,8 +14,8 @@ export interface TokenConfig {
   ticker: string;
   tokenAddress: string;
   bondingCurveAddress: string;
-  teamAmount: number;
-  arbBotAmount: number;
+  teamAmount: string; // Team amount in wei as string
+  arbBotAmount: string; // Arb bot amount in wei as string
   unlockStreams: UnlockStream[];
   metadata?: {
     projectName: string;
@@ -103,14 +103,14 @@ export class ContractConfigService {
       errors.push('Invalid bonding curve address format');
     }
 
-    // Validate amounts
-    if (config.teamAmount && (isNaN(config.teamAmount) || config.teamAmount < 0)) {
-      errors.push('Team amount must be a valid positive number');
-    }
-    
-    if (config.arbBotAmount && (isNaN(config.arbBotAmount) || config.arbBotAmount < 0)) {
-      errors.push('Arb bot amount must be a valid positive number');
-    }
+        // Validate amounts (now wei strings)
+        if (config.teamAmount && (typeof config.teamAmount !== 'string' || !/^\d+$/.test(config.teamAmount))) {
+          errors.push('Team amount must be a valid wei string');
+        }
+        
+        if (config.arbBotAmount && (typeof config.arbBotAmount !== 'string' || !/^\d+$/.test(config.arbBotAmount))) {
+          errors.push('Arb bot amount must be a valid wei string');
+        }
 
     return {
       isValid: errors.length === 0,
@@ -191,8 +191,8 @@ export class ContractConfigService {
       ticker: string;
       tokenAddress: string;
       bondingCurveAddress: string;
-      teamAmount: number;
-      arbBotAmount: number;
+      teamAmount: string;
+      arbBotAmount: string;
       unlockStreamsCount: number;
     }>;
   } {
